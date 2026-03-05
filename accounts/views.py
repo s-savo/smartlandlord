@@ -7,8 +7,8 @@ from django.contrib import messages
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Sum, Count, Q, Avg, F
-from .models import Property, Tenant, Payment, MaintenanceRequest, CustomUser, SentMessage, Announcement
-from .forms import PropertyForm, AddTenantFullForm, UserSignupForm, PaymentForm, MaintenanceForm, TenantMaintenanceRequestForm, AnnouncementForm, MoveOutRequestForm, UserUpdateForm,TenantPaymentForm, MaintenanceTaskUpdateForm, MaintenanceAssignmentForm
+from .models import Property, Tenant, Payment, MaintenanceRequest, CustomUser, SentMessage, Announcement, Expense
+from .forms import PropertyForm, AddTenantFullForm, UserSignupForm, PaymentForm, MaintenanceForm, TenantMaintenanceRequestForm, AnnouncementForm, MoveOutRequestForm, UserUpdateForm,TenantPaymentForm, MaintenanceTaskUpdateForm, MaintenanceAssignmentForm, ExpenseForm
 from django.urls import reverse
 from django.http import HttpResponse
 from django.core.mail import send_mail
@@ -275,13 +275,19 @@ def dashboard_view(request):
     recent_requests = MaintenanceRequest.objects.filter(
         tenant__assigned_property__in=my_properties
     ).select_related('tenant__user', 'tenant__assigned_property').order_by('-date_reported')[:5]
+    
+    # 6. Financials (Net Income)
+    total_revenue = sum(prop_revenues)
+    total_expenses = float(Expense.objects.filter(property__in=my_properties).aggregate(Sum('amount'))['amount__sum'] or 0)
 
     # 5. Final Context
     context = {
         'total_properties': my_properties.count(),
         'active_tenants': Tenant.objects.filter(assigned_property__in=my_properties, status='active').count(),
         'move_out_notices': move_out_notices,
-        'total_rent': f"{sum(prop_revenues):,.0f}", # Calculate total from our chart list
+        'total_rent': f"{total_revenue:,.0f}", 
+        'total_expenses': f"{total_expenses:,.0f}",
+        'net_income': f"{total_revenue - total_expenses:,.0f}",
         'pending_maintenance': pending_count,
         'recent_payments': recent_payments,
         'recent_requests': recent_requests,
@@ -396,6 +402,31 @@ def payments_view(request):
         'selected_month': month_filter,
     }
     return render(request, 'payments.html', context)
+
+# --- 5.5 EXPENSES ---
+@login_required(login_url='login')
+def expenses_view(request):
+    my_properties = Property.objects.filter(landlord=request.user)
+    expenses = Expense.objects.filter(property__in=my_properties).order_by('-date_incurred')
+    
+    context = {
+        'expenses': expenses,
+        'total_expenses': expenses.aggregate(Sum('amount'))['amount__sum'] or 0
+    }
+    return render(request, 'expenses.html', context)
+
+@login_required(login_url='login')
+def add_expense(request):
+    if request.method == 'POST':
+        form = ExpenseForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Expense recorded successfully.")
+            return redirect('expenses')
+    else:
+        form = ExpenseForm()
+        form.fields['property'].queryset = Property.objects.filter(landlord=request.user)
+    return render(request, 'add_expense.html', {'form': form})
 
 # --- 6. MAINTENANCE ---
 @login_required(login_url='login')

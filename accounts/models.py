@@ -157,6 +157,33 @@ class Payment(models.Model):
     def __str__(self):
         return f"{self.transaction_id} - {self.tenant.user.username}"
 
+class Expense(models.Model):
+    CATEGORY_CHOICES = (
+        ('maintenance', 'Maintenance/Repairs'),
+        ('utilities', 'Utilities (Water/Power)'),
+        ('tax', 'Property Tax'),
+        ('mortgage', 'Mortgage/Loan'),
+        ('staff', 'Staff Salary/Wage'),
+        ('other', 'Other'),
+    )
+    
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='expenses')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
+    date_incurred = models.DateField()
+    description = models.TextField(blank=True)
+    
+    # Link to a maintenance request (optional) to prevent duplicates
+    maintenance_request = models.OneToOneField(
+        'MaintenanceRequest', 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True,
+        related_name='expense_record'
+    )
+    
+    def __str__(self):
+        return f"{self.category} - {self.amount} ({self.property.name})"
 
 # ==============================================================================
 # --- 4. OPERATIONS (Maintenance & Comms) ---
@@ -193,6 +220,7 @@ class MaintenanceRequest(models.Model):
     # 3. Task Details
     issue = models.CharField(max_length=200)
     description = models.TextField()
+    cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, help_text="Total cost of repair")
     
     # 4. Technician Feedback Fields
     tech_notes = models.TextField(null=True, blank=True)
@@ -215,6 +243,20 @@ class MaintenanceRequest(models.Model):
         elif self.status != 'completed':
             self.date_resolved = None 
         super().save(*args, **kwargs)
+        
+        # ⭐ AUTOMATION: Create an Expense record when job is completed with a cost
+        if self.status == 'completed' and self.cost and self.tenant.assigned_property:
+            # We use the class name directly since it's in the same file
+            Expense.objects.update_or_create(
+                maintenance_request=self,
+                defaults={
+                    'property': self.tenant.assigned_property,
+                    'amount': self.cost,
+                    'category': 'maintenance',
+                    'date_incurred': timezone.now().date(),
+                    'description': f"Maintenance: {self.issue} (Unit {self.tenant.unit_number})"
+                }
+            )
 
     def __str__(self):
         return f"{self.issue} - Unit {self.tenant.unit_number} ({self.status})"

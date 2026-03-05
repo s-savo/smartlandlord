@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import CustomUser, Property, Tenant, Payment, MaintenanceRequest, Announcement
+from .models import CustomUser, Property, Tenant, Payment, MaintenanceRequest, Announcement, Expense
 
 # ==============================================================================
 # --- 1. USER MANAGEMENT ---
@@ -61,9 +61,14 @@ class PaymentAdmin(admin.ModelAdmin):
     search_fields = ('transaction_id', 'tenant__user__username')
     ordering = ('-date',)
 
+@admin.register(Expense)
+class ExpenseAdmin(admin.ModelAdmin):
+    list_display = ('property', 'category', 'amount', 'date_incurred')
+    list_filter = ('category', 'date_incurred', 'property')
+
 @admin.register(MaintenanceRequest)
 class MaintenanceAdmin(admin.ModelAdmin):
-    list_display = ('issue', 'tenant', 'assigned_to', 'priority', 'status', 'date_reported')
+    list_display = ('issue', 'tenant', 'assigned_to', 'priority', 'status', 'cost', 'date_reported')
     list_filter = ('status', 'priority', 'date_reported')
     search_fields = ('issue', 'tenant__user__username', 'description')
     

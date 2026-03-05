@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
-from .models import Property, Tenant, Payment, MaintenanceRequest, CustomUser, Announcement
+from .models import Property, Tenant, Payment, MaintenanceRequest, CustomUser, Announcement, Expense
 
 # ==============================================================================
 # --- 1. IDENTITY & ONBOARDING (Signup & Profile) ---
@@ -172,6 +172,18 @@ class TenantPaymentForm(forms.ModelForm):
             'payment_for_month': 'Payment for Month'
         }
 
+class ExpenseForm(forms.ModelForm):
+    class Meta:
+        model = Expense
+        fields = ['property', 'category', 'amount', 'date_incurred', 'description']
+        widgets = {
+            'property': forms.Select(attrs={'class': 'form-control'}),
+            'category': forms.Select(attrs={'class': 'form-control'}),
+            'amount': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Cost in KES'}),
+            'date_incurred': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Optional details...'}),
+        }
+
 
 # ==============================================================================
 # --- 4. OPERATIONS (Maintenance & Announcements) ---
@@ -180,12 +192,13 @@ class TenantPaymentForm(forms.ModelForm):
 class MaintenanceForm(forms.ModelForm):
     class Meta:
         model = MaintenanceRequest
-        fields = ['tenant', 'issue', 'priority', 'status']
+        fields = ['tenant', 'issue', 'priority', 'status', 'cost']
         widgets = {
             'tenant': forms.Select(attrs={'class': 'form-control'}),
             'issue': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
             'priority': forms.Select(attrs={'class': 'form-control'}),
             'status': forms.Select(attrs={'class': 'form-control'}),
+            'cost': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Repair Cost (KES)'}),
         }
 
 class TenantMaintenanceRequestForm(forms.ModelForm):

@@ -41,6 +41,8 @@ urlpatterns = [
     path('payments/delete/<int:pk>/', views.delete_payment, name='delete_payment'),
     path('payments/export/', views.export_payments_csv, name='export_payments_csv'),    
     path('payments/invoice/<int:pk>/', views.generate_invoice, name='generate_invoice'),
+    path('expenses/', views.expenses_view, name='expenses'),
+    path('expenses/add/', views.add_expense, name='add_expense'),
 
     # ==========================================================================
     # --- 5. MAINTENANCE (LANDLORD VIEW) ---
